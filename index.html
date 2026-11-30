@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MLP Architecture Playground</title>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#000;--fg:#f2efe9;--dim:#9a978f;--or:#ffb36b;--line:rgba(255,255,255,.15)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--fg);font-family:'Newsreader',Georgia,serif;font-optical-sizing:auto;letter-spacing:.01em;font-size:16px}
+#stars{position:fixed;inset:0;z-index:0}
+main{position:relative;z-index:1;height:100vh;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 52px}
+h1{font-weight:400;font-size:25px;margin:0}h1 em,.or{color:var(--or);font-style:normal}
+.sub{color:var(--dim);margin:2px 0 10px;font-size:15px}
+.grid{flex:1;min-height:0;display:grid;grid-template-columns:345px minmax(0,1fr) 410px;gap:14px}
+.grid>*{min-height:0}
+.card{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:rgba(8,8,10,.1);overflow:auto}
+#ctrl,#netcard{height:100%}
+#right{display:flex;flex-direction:column;gap:12px}
+#chartcard{flex:1 1 300px;min-height:200px;display:flex;flex-direction:column}#chartwrap{flex:1;min-height:0;position:relative}#chart{position:absolute;inset:0;width:100%;height:100%}
+#histcard{position:relative;overflow:visible;flex:none}#hist{max-height:150px;overflow:hidden}
+.row{margin-bottom:10px}.row>label{display:block;color:var(--dim);font-size:14px;margin-bottom:4px}
+.seg{display:flex;flex-wrap:wrap;gap:5px}
+button{font:inherit;font-size:15px;color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:8px;padding:2px 9px;cursor:pointer;transition:.2s}
+button:hover{border-color:var(--or)}
+button.on{border-color:var(--or);color:var(--or);box-shadow:0 0 12px rgba(255,179,107,.35),0 0 28px rgba(255,140,200,.12)}
+button.dis{opacity:.28;cursor:not-allowed}
+#train{width:100%;font-size:18px;padding:8px;margin-top:6px;border-color:var(--or);color:var(--or)}#train:disabled{opacity:.5}
+select{font:inherit;font-size:15px;color:var(--fg);background:#000;border:1px solid var(--line);border-radius:6px;padding:1px 4px}
+select:focus{outline:none;border-color:var(--or);box-shadow:0 0 10px rgba(255,179,107,.4)}
+.lay{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.lay{gap:5px}.lay label{width:64px;white-space:nowrap;margin:0!important}.lay span{color:var(--dim);font-size:13px}.small{color:var(--dim);font-size:14px}
+.ds{margin:-4px 0 10px}
+svg text{font-family:inherit}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:2px 4px;text-align:left;border-bottom:1px solid var(--line)}th{color:var(--dim);font-weight:400}tr.best td{color:var(--or)}
+h3{font-weight:400;font-size:17px;color:var(--or);margin:14px 0 6px}.card h3{margin:0 0 6px}
+.cm{display:grid;gap:3px}.cm div{text-align:center;padding:4px 2px;border-radius:5px;font-size:14px;border:1px solid rgba(255,255,255,.12)}.cm .h{border:0;color:#9a978f;font-size:13px;padding:4px}
+#pop{display:none;position:absolute;left:0;right:0;bottom:100%;margin-bottom:8px;max-height:58vh;overflow:auto;background:rgba(8,8,10,.97);border:1px solid var(--or);border-radius:14px;padding:12px 14px;box-shadow:0 0 40px rgba(255,179,107,.18)}
+#pop.open{display:block}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,#000 55%)}
+#ov{position:fixed;left:50%;bottom:54px;width:min(960px,94vw);max-height:calc(100vh - 66px);overflow:auto;z-index:5;transform:translate(-50%,130%);transition:transform .45s ease;border:1px solid var(--line);border-radius:14px;background:rgba(8,8,10,.97);padding:16px 26px;scrollbar-width:thin;scrollbar-color:#ffb36b66 transparent}
+#ov.open{transform:translate(-50%,0);box-shadow:0 0 50px rgba(255,179,107,.14)}
+#ov::-webkit-scrollbar{width:8px}#ov::-webkit-scrollbar-thumb{background:#ffb36b55;border-radius:4px}
+#ov p,#ov li{color:#d8d4cc;line-height:1.55;font-size:16px}#ov code{color:var(--or);font-size:15px}#ovx{float:right}
+.vz{width:47%;max-width:304px;margin:4px 1%}.cap{font-size:14px;color:var(--dim)}
+@keyframes fl{to{stroke-dashoffset:-18}}@keyframes pl{50%{fill:#4a3015}}
+.flow .ln{stroke:#ffb36b;stroke-opacity:.55;stroke-dasharray:3 15;animation:fl .455s linear infinite}
+.flow .nd{animation:pl .68s ease-in-out infinite;animation-delay:calc(var(--i)*.142s)}
+@media(max-width:1000px){html,body{overflow:auto}main{height:auto}.grid{display:block}.card{margin-bottom:12px}#net{height:420px}}
+</style></head><body>
+<canvas id="stars"></canvas>
+<main>
+<h1>MLP <em>Architecture</em> Playground</h1>
+<p class="sub">Build a small network, press Train, and see what actually works.</p>
+<div class="grid">
+ <section class="card" id="ctrl"></section>
+ <section class="card" id="netcard"><svg id="net" viewBox="0 0 900 480" width="100%" height="100%" preserveAspectRatio="xMidYMid meet"></svg></section>
+ <section id="right">
+  <div class="card" id="chartcard"><h3>Accuracy over epochs <span class="small" id="src">· press Train</span></h3><div id="chartwrap"><svg id="chart"></svg></div>
+   <div class="small">Epoch <span class="or" id="ep">–</span> <input type="range" id="sl" min="1" max="50" value="50" disabled style="width:42%;accent-color:#ffb36b"> <span id="stat"></span></div></div>
+  <div class="card" id="cmcard"><h3>Confusion matrix (validation)</h3><div id="cm" class="cm"></div></div>
+  <div class="card" id="histcard"><div id="pop"></div><h3>Attempts <span class="small" id="bestf1"></span> <button id="more" class="small" style="float:right;padding:0 8px"></button></h3><div id="hist"></div></div>
+ </section>
+</div>
+</main>
+<div id="bar"><button data-o="names">Model names</button><button data-o="drop">Dropout, decay &amp; augmentation</button><button data-o="data">About the data</button><button data-o="advice">Pragmatic advice</button></div>
+<div id="ov"><button id="ovx">✕ close</button><div id="ovc"></div></div>
+<script>
+const $=s=>document.querySelector(s);
+const DS={easy:{name:'Easy',d:2000,k:2,lr:[1e-4,3e-4],info:'2,000 features · 2 classes · linear rule'},
+ medium:{name:'Medium',d:100,k:2,lr:[1e-3,3e-3],info:'100 features · 2 classes · one curved boundary'},
+ hard:{name:'Hard',d:100,k:3,lr:[1e-3,3e-3],info:'100 features · 3 classes · nested bands'}};
+let N1=[1,2,4,8,15,30,80],N2=[2,4,8,15,30],DR=[0,.1,.2,.3],BS=[16,32,64],HACT=['step','linear','tanh','relu','gelu'],MAN=null,E=50;
+const WDN=['none','moderate','strong'];
+const S={ds:'medium',H:1,n:[8,8],act:'relu',dr:[0,0,0],bs:32,lr:1,wd:0};
+const PD={},PP={};let busy=false,timer=null,run=null,hist=[];
+const K=()=>DS[S.ds].k,isBin=()=>K()==2,nodeOpts=()=>S.H==2?N2:N1;
+const near=(o,v)=>o.reduce((a,b)=>Math.abs(b-v)<Math.abs(a-v)?b:a);
+const keyOf=s=>['H'+s.H,s.H?s.n.slice(0,s.H).join('-'):'0',s.act,s.dr.slice(0,s.H+1).join('-'),'b'+s.bs,'lr'+s.lr,'wd'+s.wd].join('_');
+const shardOf=s=>s.ds+'_H'+s.H+(s.H?'_'+s.act:'');
+const actOpts=()=>S.H==0?['step','linear',isBin()?'sigmoid':'softmax']:HACT;
+function setv(s,k,v){if(k=='ds'||k=='act')s[k]=v;else if(['H','bs','lr','wd'].includes(k))s[k]=+v;else if(k[0]=='n')s.n[+k[1]]=+v;else if(k[0]=='d')s.dr[+k[1]]=+v}
+/* ---------- availability of precomputed runs ---------- */
+const exists=s=>{const p=PD[shardOf(s)];return !p||!!p.runs[keyOf(s)]};
+const vecs=n=>n==0?[[]]:vecs(n-1).flatMap(a=>DR.map(x=>[...a,x]));
+function snapDrop(s,fixed=-1){let best=null,bd=1e9;for(const v of vecs(s.H+1)){if(fixed>=0&&v[fixed]!=s.dr[fixed])continue;const t={...s,dr:v};
+ if(exists(t)){const d=v.reduce((a,x,i)=>a+Math.abs(x-s.dr[i]),0);if(d<bd){bd=d;best=v}}}return best}
+function av(k,v){if(k=='ds'||k=='H'||k=='act')return true;const t=JSON.parse(JSON.stringify(S));setv(t,k,v);return snapDrop(t,k[0]=='d'?+k[1]:-1)!==null}
+function settle(fixed=-1){if(!exists(S)){const v=snapDrop(S,fixed);if(v)S.dr=v}}
+function loadShard(){const id=shardOf(S);if(PD[id])return Promise.resolve(PD[id]);
+ if(!PP[id])PP[id]=fetch('results/'+id+'.json').then(r=>r.ok?r.json():Promise.reject()).then(j=>PD[id]=j).catch(()=>{delete PP[id];return null});return PP[id]}
+/* ---------- controls ---------- */
+function seg(l,k,o,cur,f=x=>x){return `<div class="row"><label>${l}</label><div class="seg">${o.map(v=>`<button data-k="${k}" data-v="${v}" class="${v==cur?'on':''} ${av(k,v)?'':'dis'}">${f(v)}</button>`).join('')}</div></div>`}
+function sel(k,o,cur,f=x=>x){return `<select data-k="${k}">${o.map(v=>`<option value="${v}" ${v==cur?'selected':''} ${av(k,v)?'':'disabled'}>${f(v)}</option>`).join('')}</select>`}
+function lay(t,nk,dk,ni,di){return `<div class="row lay"><label>${t}</label>${nk?'<span>nodes</span>'+sel(nk,nodeOpts(),ni):''}<span>drop</span>${sel(dk,DR,di,x=>Math.round(x*100)+'%')}</div>`}
+function fix(){const ao=actOpts();if(!ao.includes(S.act))S.act=S.H==0?ao[2]:(ao.includes('relu')?'relu':ao[0]);
+ S.n=S.n.map(v=>near(nodeOpts(),v));S.dr=S.dr.map(v=>near(DR,v));S.bs=near(BS,S.bs)}
+function ctrl(){fix();
+ let h=seg('Dataset','ds',Object.keys(DS),S.ds,x=>DS[x].name)+`<div class="small ds">${DS[S.ds].info}</div>`+seg('Hidden layers','H',[0,1,2],S.H)
+  +seg(S.H==0?'Output function':'Activation (hidden)','act',actOpts(),S.act)+lay('Input',null,'d0',0,S.dr[0]);
+ for(let i=0;i<S.H;i++)h+=lay('Hidden '+(i+1),'n'+i,'d'+(i+1),S.n[i],S.dr[i+1]);
+ h+=seg('Batch size','bs',BS,S.bs)+seg('Learning rate','lr',[0,1],S.lr,i=>(i?'high ':'low ')+DS[S.ds].lr[i].toExponential(0))+seg('Weight decay','wd',[0,1,2],S.wd,i=>WDN[i])
+  +`<div class="small">Adam (AdamW when decay is on)</div><button id="train" ${busy?'disabled':''}>Train</button>`;
+ $('#ctrl').innerHTML=h;draw();info()}
+function change(k,v){setv(S,k,v);settle(k[0]=='d'&&k!='ds'?+k[1]:-1);ctrl();loadShard().then(()=>{settle();ctrl()})}
+$('#ctrl').addEventListener('click',e=>{if(e.target.id=='train')return train();const b=e.target.closest('button[data-k]');if(b&&!b.classList.contains('dis'))change(b.dataset.k,b.dataset.v)});
+$('#ctrl').addEventListener('change',e=>{if(e.target.dataset.k)change(e.target.dataset.k,e.target.value)});
+/* ---------- network drawing ---------- */
+function pos(c){const n=Math.min(c,10),sp=n>=10?40:40+(10-n)*3,y0=225-(n-1)*sp/2;return Array.from({length:n},(_,i)=>y0+i*sp)}
+function draw(){
+ const L=[{c:DS[S.ds].d,t:'input',d:S.dr[0]}];for(let i=0;i<S.H;i++)L.push({c:S.n[i],t:'hidden '+(i+1),d:S.dr[i+1],a:S.act});
+ L.push({c:K(),t:'output',a:S.H==0?S.act:'softmax'});
+ const xs=L.map((_,i)=>95+i*(700/(L.length-1))),P=L.map(l=>pos(l.c));let g='';
+ for(let i=0;i<L.length-1;i++)P[i].forEach(y1=>P[i+1].forEach(y2=>g+=`<line class="ln" x1="${xs[i]}" y1="${y1}" x2="${xs[i+1]}" y2="${y2}" stroke="#fff" stroke-opacity=".1"/>`));
+ L.forEach((l,i)=>{const nl=l.c>10?Math.min(4,Math.ceil((l.c-10)/10)):0,hid=i>0&&i<L.length-1;
+  if(nl){const ex=l.c-10;for(let q=nl;q>=1;q--){const m=Math.min(10,ex-10*(q-1));P[i].slice(0,m).forEach(y=>g+=`<circle cx="${xs[i]+5*q}" cy="${y}" r="9" fill="#000" stroke="#fff" stroke-opacity="${(.3-.045*q).toFixed(2)}"/>`)}}
+  P[i].forEach(y=>g+=`<circle class="nd" cx="${xs[i]}" cy="${y}" r="9" fill="#000" stroke="${hid?'#ffb36b':'#f2efe9'}" stroke-width="1.5" style="--i:${i};${hid?'filter:drop-shadow(0 0 5px rgba(255,179,107,.7))':''}"/>`);
+  if(l.d&&i<L.length-1){const ry=(P[i][P[i].length-1]-P[i][0])/2+17,rx=18,cx=xs[i];
+   g+=`<ellipse cx="${cx}" cy="225" rx="${rx}" ry="${ry}" fill="none" stroke="#ffb36b" stroke-dasharray="3 5" stroke-opacity=".65"/><text x="${cx+rx*.64+4}" y="${225-ry*.77-3}" fill="#ffb36b" font-size="13">${Math.round(l.d*100)}% Dropout</text>`}
+  g+=`<text x="${xs[i]}" y="456" fill="#f2efe9" text-anchor="middle" font-size="15">${l.t}</text><text x="${xs[i]}" y="474" fill="#9a978f" text-anchor="middle" font-size="13">${l.c.toLocaleString('en')}${l.a?' · '+l.a:''}</text>`});
+ $('#net').innerHTML=g}
+/* ---------- results: precomputed shards, else demo generator ---------- */
+const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
+const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+function demo(){const r=rng(hash(S.ds+keyOf(S))),D=S.ds,ceil={easy:.875,medium:.92,hard:.88}[D],lin={easy:.85,medium:.5,hard:.47}[D],md=Math.max(...S.dr.slice(0,S.H+1));
+ let cap=S.H==0||S.act=='linear'?0:Math.min(1,.2+1-Math.exp(-(Math.log2(S.n[0])+(S.H==2?Math.log2(S.n[1])+1:0))/(D=='hard'?(S.H==2?5:12):3)));
+ if(D=='hard'&&S.H==1)cap*=.55;if(S.act=='step')cap*=.7;
+ const fin=lin+(ceil-lin)*cap+(S.wd==1?.02:S.wd==2?(D=='hard'?-.03:.025):0),sp=.07*(S.lr?1.6:1)*(S.bs==16?1.5:S.bs==64?.7:1),
+  gap=S.H&&D!='easy'?(.03+.08*cap)*(S.wd?.5:1)*(1-2*md):.01,b=1/K(),tr=[],va=[];
+ for(let e=1;e<=50;e++){const v=b+(fin-b)*(1-Math.exp(-sp*e))-gap*.3*Math.max(0,e-25)/25+(r()-.5)*.02;va.push(v);tr.push(Math.min(.995,v+gap*(1-Math.exp(-e*.06))+(r()-.5)*.01))}
+ return{train:tr,val:va,demo:true}}
+async function getRes(){const p=await loadShard();if(!p)return MAN?null:demo();const a=p.runs[keyOf(S)];if(!a)return null;
+ const k=p.k,sc=p.scale,q=k*k;return{train:a[0].map(x=>x/sc),val:a[1].map(x=>x/sc),f1:a[2].map(x=>x/sc),cm:Array.from({length:p.epochs},(_,e)=>a[3].slice(e*q,(e+1)*q))}}
+/* ---------- training animation, charts ---------- */
+const archStr=()=>`${DS[S.ds].name} ${S.H?S.n.slice(0,S.H).join('→'):'0 layers'} ${S.act} d${S.dr.slice(0,S.H+1).map(x=>Math.round(x*100)).join('/')} b${S.bs} ${S.lr?'hi':'lo'} wd${S.wd}`;
+async function train(){if(busy)return;busy=true;ctrl();$('#sl').disabled=true;run=await getRes();
+ if(!run){$('#src').textContent='· not precomputed for this combination';busy=false;ctrl();return}
+ run.cfg=archStr();E=run.train.length;let e=0;$('#net').classList.add('flow');
+ $('#src').textContent=run.demo?'· demo curves':'· precomputed';
+ timer=setInterval(()=>{e++;plot(e);$('#ep').textContent=e;if(e>=E){clearInterval(timer);finish()}},77)}
+let CW=400,CH=400,shown=0;
+function plot(e){shown=e;const r=$('#chart').getBoundingClientRect();CW=Math.max(280,r.width);CH=Math.max(220,r.height);$('#chart').setAttribute('viewBox',`0 0 ${CW} ${CH}`);
+ const L=46,R=CW-14,T=34,B=CH-46,X=i=>L+i*(R-L)/(E-1),Y=v=>B-(Math.max(39,Math.min(100,v*100))-39)/61*(B-T);
+ let g=[40,50,60,70,80,90,100].map(t=>`<line x1="${L}" x2="${R}" y1="${Y(t/100)}" y2="${Y(t/100)}" stroke="#fff" stroke-opacity=".12"/><text x="${L-5}" y="${Y(t/100)+4}" text-anchor="end" font-size="12" fill="#9a978f">${t}</text>`).join('');
+ g+=[10,20,30,40,50].filter(t=>t<=E).map(t=>`<text x="${X(t-1)}" y="${B+16}" text-anchor="middle" font-size="12" fill="#9a978f">${t}</text>`).join('');
+ g+=`<text x="${(L+R)/2}" y="${CH-8}" text-anchor="middle" font-size="12" fill="#9a978f">epoch</text><text transform="translate(13 ${(T+B)/2}) rotate(-90)" text-anchor="middle" font-size="12" fill="#9a978f">accuracy (%)</text>`;
+ g+=`<text x="${L}" y="16" font-size="13" fill="#f2efe9">▬ train accuracy</text><text x="${L+125}" y="16" font-size="13" fill="#ffb36b">▬ validation accuracy</text>`;
+ if(run&&e>0){const pl=a=>a.slice(0,e).map((v,i)=>(i?'L':'M')+X(i)+' '+Y(v)).join(''),ar=a=>pl(a)+`L${X(e-1)} ${B}L${L} ${B}Z`;
+  g+=`<path d="${ar(run.train)}" fill="#f2efe9" fill-opacity=".14"/><path d="${ar(run.val)}" fill="#ffb36b" fill-opacity=".22"/><path d="${pl(run.train)}" fill="none" stroke="#f2efe9" stroke-width="1.5"/><path d="${pl(run.val)}" fill="none" stroke="#ffb36b" stroke-width="2" style="filter:drop-shadow(0 0 4px rgba(255,179,107,.7))"/>`;
+  if(run.sel)g+=`<line x1="${X(run.sel-1)}" x2="${X(run.sel-1)}" y1="${T-12}" y2="${B}" stroke="#ffb36b" stroke-dasharray="2 3"/>`}
+ $('#chart').innerHTML=g}
+addEventListener('resize',()=>plot(run&&shown?shown:0));
+function finish(){$('#net').classList.remove('flow');run.sel=run.val.indexOf(Math.max(...run.val))+1;$('#sl').max=E;$('#sl').value=run.sel;$('#sl').disabled=false;busy=false;ctrl();
+ hist.push({cfg:run.cfg,acc:metrics(run.sel).acc,f1:metrics(run.sel).f1});show();histR()}
+function metrics(ep){const a=run.val[ep-1];return{acc:a,f1:run.f1?run.f1[ep-1]:a-.008-rng(ep)()*.01}}
+function show(){const ep=run.sel,m=metrics(ep),k=K(),r=rng(hash(keyOf(S))+ep);plot(E);$('#ep').textContent=ep;$('#stat').textContent=`acc ${(m.acc*100).toFixed(1)}% · F1 ${(m.f1*100).toFixed(1)}%`;
+ const n=Math.round(500/k);let h='<div class="h"></div>'+Array.from({length:k},(_,j)=>`<div class="h">pred ${j}</div>`).join('');$('#cm').style.gridTemplateColumns=`auto repeat(${k},1fr)`;
+ for(let i=0;i<k;i++){const off=Array.from({length:k},(_,j)=>j==i?0:r()+.2),s=off.reduce((a,b)=>a+b,0);
+  const row=run.cm?run.cm[ep-1].slice(i*k,i*k+k):null,rn=row?row.reduce((a,b)=>a+b,0):n;h+=`<div class="h">true ${i}</div>`;
+  for(let j=0;j<k;j++){const v=row?row[j]:Math.round(n*(j==i?m.acc:(1-m.acc)*off[j]/s));
+   h+=`<div style="background:rgba(255,179,107,${(v/rn*.85).toFixed(2)});color:${v/rn>.5?'#000':'#f2efe9'}">${v}</div>`}}
+ $('#cm').innerHTML=h}
+$('#sl').oninput=e=>{run.sel=+e.target.value;show()};
+const tbl=(rows,best)=>`<table><tr><th>#</th><th>Architecture</th><th>F1</th></tr>${rows.map(h=>`<tr class="${h.f1==best?'best':''}"><td>${h.i+1}</td><td>${h.cfg}</td><td>${(h.f1*100).toFixed(1)}%</td></tr>`).join('')}</table>`;
+function histR(){const best=Math.max(...hist.map(h=>h.f1)),rows=hist.map((h,i)=>({...h,i})).reverse();
+ $('#hist').innerHTML=hist.length?tbl(rows.slice(0,5),best):'<span class="small">No attempts yet.</span>';
+ $('#bestf1').innerHTML=hist.length?`· best F1 <span class="or">${(best*100).toFixed(1)}%</span>`:'';$('#pop').innerHTML=tbl(rows,best);
+ $('#more').style.display=hist.length>5?'':'none';$('#more').textContent=$('#pop').classList.contains('open')?'close list':`show all ${hist.length}`}
+$('#more').onclick=()=>{$('#pop').classList.toggle('open');histR()};
+/* ---------- data illustrations ---------- */
+function viz(ds){const r=rng(hash(ds)),g=()=>{let u=0;while(!u)u=r();return Math.sqrt(-2*Math.log(u))*Math.cos(6.2832*r())},d=DS[ds].d,
+ sn={easy:.1,medium:.1,hard:.0176}[ds],ns=Math.sqrt((d-3)/d)*sn,sdv=Math.sqrt(3/d+ns*ns),col=['#ffb36b','#f2efe9','#8ab4ff'],
+ qa=[0,1,2].map(()=>g()/Math.sqrt(d)),qb=[0,1,2].map(()=>g()/Math.sqrt(d)),px=v=>100+v*22;let A='',B='';
+ for(let i=0;i<380;i++){const z=[g(),g(),g()];let y;
+  if(ds=='easy'){y=r()<.5?0:1;z[0]+=1.2*(2*y-1)}else{const q=Math.hypot(...z);y=ds=='medium'?(q+.15*g()>1.5382?1:0):Math.floor((q+.05*g())/.8)%3}
+  A+=`<circle cx="${px(z[0])}" cy="${px(z[1])}" r="2.6" fill="${col[y]}" fill-opacity=".8"/>`;
+  const a=(qa[0]*z[0]+qa[1]*z[1]+qa[2]*z[2]+ns*g())/sdv,b=(qb[0]*z[0]+qb[1]*z[1]+qb[2]*z[2]+ns*g())/sdv;B+=`<circle cx="${px(a)}" cy="${px(b)}" r="2.6" fill="${col[y]}" fill-opacity=".8"/>`}
+ const box=c=>`<svg viewBox="0 0 200 200" class="vz"><rect width="200" height="200" fill="none" stroke="rgba(255,255,255,.18)" rx="8"/>${c}</svg>`;
+ return box(A)+box(B)+'<div class="cap">Left: hidden latent plane · Right: two raw input features</div>'}
+/* ---------- bottom cards ---------- */
+const NAMES={step:'Single-layer perceptron',linear:'Linear regression',sigmoid:'Logistic regression',softmax:'Softmax (multinomial) regression'};
+const params=()=>{const d=DS[S.ds].d,o=S.H==0&&S.act=='sigmoid'?1:K();let p;if(S.H==0)p=(d+1)*o;else if(S.H==1)p=(d+1)*S.n[0]+(S.n[0]+1)*o;else p=(d+1)*S.n[0]+(S.n[0]+1)*S.n[1]+(S.n[1]+1)*o;return p};
+const TXT={
+names:()=>`<h3>First, the building blocks</h3><p>A multi-layer perceptron (MLP) is a stack of layers. Every neuron computes a weighted sum of all outputs of the previous layer plus a bias and passes the result through an <b>activation function</b>. The first layer is the input (your features, no computation), the last layer is the output (one score per class, turned into probabilities), and everything in between is a <b>hidden layer</b>. Training means adjusting all weights so that the loss on the training data falls (here: cross-entropy, minimised with Adam); the validation data tell you whether the network also works on samples it has not seen. Each added hidden layer lets the network build features of features, while every added node adds weights that can memorise noise.</p><p>In this tool a network with hidden layers always ends in a softmax over the classes, even for two classes; the textbook alternatives below only appear when there is no hidden layer. The number of weights grows quickly with the input size: the first layer alone has (inputs + 1) × nodes weights, which is why 2,000 input features make even a small hidden layer large.</p>
+<h3>One layer, many names</h3><p>With <b>0 hidden layers</b> the inputs are wired straight to the output neurons, and only the output function decides the textbook name. ${S.H==0?`You currently have: <span class="or">${NAMES[S.act]}</span>.`:'You currently have hidden layers, so these names do not apply, but they describe the simplest special case of your network.'}</p><ul>
+<li><b>Step function → single-layer perceptron</b> (Rosenblatt, 1958). A weighted sum is compared with a threshold and the output is a hard 0 or 1. Its slope is zero almost everywhere, so gradient methods cannot train it directly; this tool uses a surrogate gradient (straight-through estimator).</li>
+<li><b>Linear function → linear regression</b>. The output is the weighted sum, fitted by least squares to one-hot labels. It works as a rough classifier, but outputs are unbounded and not probabilities.</li>
+<li><b>Sigmoid, two classes → logistic regression.</b> One output neuron squashed into 0–1, read as the probability of class 1, trained with cross-entropy. A misnomer: despite the word regression it is a classifier.</li>
+<li><b>Softmax, three or more classes → multinomial (softmax) regression.</b> One neuron per class, outputs positive and summing to 1. With two classes it is equivalent to logistic regression.</li></ul>
+<h3>Rules of thumb</h3><ul><li>All of these draw only straight decision boundaries (hyperplanes). If a model with 0 hidden layers is at chance level, the classes are not linearly separable, and a hidden layer with a non-linear activation is the fix.</li>
+<li>A hidden layer with a <i>linear</i> activation collapses: two stacked linear maps are again one linear map.</li>
+<li>Rough depth guide: a mean shift between classes needs 0 hidden layers, one closed curved boundary needs 1, repeated bands or folds need 2 or more.</li></ul>`,
+drop:()=>`<h3>Dropout</h3><p>During training, every node of a layer is silenced with probability p (its output is set to 0 and the others are rescaled by 1/(1−p)). At prediction time all nodes are used. The network cannot rely on any single node, which acts as a regulariser. A common starting range is 10–50% on wide layers when the training curve is far above the validation curve (overfitting). In small networks it often does more harm than good: with few nodes, silencing 30% removes a large part of the model, and it can hurt especially on rules that need several layers. In this tool you can set a rate per layer (0, 10, 20 or 30%); a single run is noisy, so do not read much into a difference of one point.</p>
+<h3>Input dropout ≈ data augmentation</h3><p>Dropping input features means that in every epoch the network sees a freshly corrupted version of each sample: an implicit, unlimited augmentation by masking noise. It encourages redundancy across features and works best when many inputs carry overlapping information.</p>
+<h3>Traditional augmentation</h3><p>Real samples are multiplied by transformations that keep the label valid. Images: 1,000 photos × 2 flips × 5 small rotations × 3 crops = 30,000 variants. Audio: time shift, pitch ±2 semitones, background noise. Text: synonym swaps, back-translation. Tabular or sensor data: small Gaussian jitter, scaling by 0.9–1.1, interpolation between same-class neighbours (SMOTE), time shifts of a window. The crucial assumption is that the label stays correct after the transformation.</p>
+<h3>Modern approach</h3><p>An augmentation layer at the start of the network applies fresh random transformations (flips, crops, noise, MixUp, CutMix) to every batch, only during training, without storing copies. It is an important step in practice, but not featured in this tool.</p>
+<h3>Weight decay (advanced)</h3><p><b>What it does.</b> Weight decay shrinks every weight a little at every training step, in addition to the normal Adam update: <code>w ← w · (1 − η·λ)</code>, with learning rate η and strength λ. Weights that the data keep pushing in the same direction survive; weights that only fit noise are drained back towards zero. With many inputs and few samples (2,000 training samples here, up to 2,000 features) this filter is often the most effective regulariser.</p>
+<p><b>L2 penalty versus decay.</b> Classic L2 regularisation adds a penalty to the loss. With Adam, which rescales the step of every weight, that penalty gets distorted; the fix is <i>decoupled</i> decay (AdamW), applied outside the gradient step. That is what this tool uses, on weight matrices only, not on biases.</p>
+<p><b>Values in this tool.</b> none: λ=0. moderate: λ=1. strong: λ=2.5. The shrink per step is κ=η·λ, so a weight that receives no support halves after ln2/κ steps. Example, batch 32 (63 steps per epoch): at the high rate of the Medium dataset (3e-3) the half-life is about 3.7 epochs (moderate) or 1.5 epochs (strong); at the low rate (1e-3) about 11 and 4.4 epochs. A weight can never grow much beyond 1/λ, because beyond that the shrink beats a full Adam step.</p>
+<p><b>What to expect.</b> In pilot runs on data like the Medium problem, moderate decay gained about 4–5 points over no decay for networks with hidden layers; on Hard it helped a little for 32-node layers, while the strong value cost around 10 points. Narrow layers tolerate less decay; deeper networks need it more but have a narrower good window. Decay slows convergence, so the best epoch moves later and the validation curve becomes flatter.</p>
+<table><tr><th>Observation</th><th>Meaning</th></tr><tr><td>Train accuracy near 100%, validation far lower</td><td>too little decay (or too many weights)</td></tr><tr><td>Both curves low and close together</td><td>too much decay</td></tr><tr><td>Best epoch below ~10, validation turns down early</td><td>too little decay or learning rate too high</td></tr><tr><td>Validation still rising at epoch 50</td><td>slow settings: try the higher learning rate</td></tr></table>
+<p>Rule of thumb: try none against moderate first; use strong only for wide, deep networks; compare decay before dropout.</p>`,
+data:()=>`<h3>Three fixed synthetic problems of rising difficulty</h3><p>Easy, Medium and Hard differ in the rule that links the hidden signal to the class, and in how that signal is hidden among the input features. Each image pair shows the same samples twice: on the left two of the three hidden latent coordinates (what the generator draws), on the right two arbitrary raw input features (all the network gets to see).</p>
+<h3>Easy: 2,000 features, 2 classes, linear rule</h3><p><code>y ~ fair coin;  z₁ ← z₁ + 1.2·(2y−1)</code>, σₙ = 0.1, SNR ≈ −8 dB. The classes differ by a mean shift in one hidden direction. Best possible accuracy Φ(1.2) = 88.5%. A linear model is enough; many weights and few samples make overfitting the main risk, so regularisation matters more than depth.</p>${viz('easy')}
+<h3>Medium: 100 features, 2 classes, one curved boundary</h3><p><code>r = ‖z‖;  y = 1[ r + ε &gt; r₀ ]</code>, ε ~ N(0, 0.15²), r₀ = 1.54 (median of r, so the classes are balanced), σₙ = 0.1, SNR ≈ +5 dB. Class 1 lies outside a sphere around the origin, class 0 inside. No straight line separates them (a linear model sits at chance); one hidden layer can approximate r. Best possible accuracy about 93%.</p>${viz('medium')}
+<h3>Hard: 100 features, 3 classes, nested bands</h3><p><code>y = ⌊ (r + ε) / 0.8 ⌋ mod 3</code>, ε ~ N(0, 0.05²), σₙ = 0.0176, SNR ≈ +20 dB. Concentric shells of width 0.8 alternate between the three classes (shares about 22%, 44% and 34%). The network must first compute the radius and then fold it several times, which usually needs two hidden layers; one layer plateaus far lower. Class 0 contains the small inner ball, which shallow networks often fail to carve out, so you will see a (nearly) empty predicted-class-0 column in the confusion matrix. Best possible accuracy about 95%; with 2,000 samples expect clearly less.</p>${viz('hard')}
+<h3>How all three are generated</h3><p>Every dataset has 2,000 training, 500 validation and 500 test samples. The test samples are never shown, and everything is generated once from a fixed seed. All three follow the same recipe: (1) draw three hidden latent numbers <code>z ~ N(0, I₃)</code> per sample; (2) assign the class by a rule on <code>z</code> (above), with a little jitter on the boundary, which creates label noise concentrated near the border, like annotation ambiguity; (3) hide the information by mixing: <code>x = Q·(z, n)</code> with nuisance <code>n ~ N(0, σₙ² I<sub>d−3</sub>)</code> and a random rotation Q, so that every input feature is a blend of all latent numbers and noise and no single feature is informative alone; (4) standardise every feature using training statistics. The signal-to-noise ratio is <code>10·log₁₀(3 / ((d−3)·σₙ²))</code>. The degree of non-linearity rises from Easy to Hard.</p>
+<p>Why these sizes: with 2,000 samples, very high dimension plus a complex rule is not learnable at all (my pilot runs on the Hard rule in 2,000 dimensions stayed near chance), so Hard keeps 100 features. The learning rates are scaled to the input size so that the best epoch typically lands between epoch 10 and 50.</p>`,
+advice:()=>`<h3>A sensible order of work</h3><ol><li><b>Start with 0 hidden layers.</b> It is your baseline. If it is already close to what the data allow (as on Easy), stop there.</li><li><b>Add one hidden layer</b> of 8–30 nodes if the baseline is poor. A big jump means a curved boundary (Medium).</li><li><b>Add a second layer only if one plateaus</b> well below your expectation. Hard needs it; Medium does not.</li><li><b>Then regularise:</b> try moderate weight decay before dropout.</li><li><b>Last, fine-tune</b> width, batch size and learning rate.</li></ol>
+<h3>Rules of thumb</h3><ul><li><b>Width.</b> 8–30 nodes is a good range. 1–4 nodes are fragile (single runs often fail); 50–80 nodes with only 2,000 samples invite overfitting. Your current network has <span class="or">${params().toLocaleString('en')}</span> weights for 2,000 training samples; far more weights than samples is a warning sign.</li>
+<li><b>Activation.</b> ReLU is the default; GELU is a smooth cousin with similar results; tanh works for smooth boundaries. A <i>linear</i> hidden activation adds no depth. The <i>step</i> function is trained with a surrogate gradient and is the least reliable.</li>
+<li><b>Batch size.</b> Smaller batches mean more, noisier steps per epoch and an earlier best epoch; the final accuracy changes little. 32 is a good default.</li>
+<li><b>Learning rate.</b> The two values are scaled to the input size of each dataset. If the validation curve peaks within the first epochs or jumps around, take the low rate; if it is still rising at epoch 50, take the high rate.</li>
+<li><b>Weight decay before dropout.</b> In small networks, decay is usually the stronger regulariser; dropout can hurt, especially for narrow layers and rules that need two layers.</li></ul>
+<h3>Reading the curves</h3><ul><li>A large gap between train and validation means overfitting: fewer or narrower layers, decay, or more data.</li>
+<li>Both curves low means underfitting: more capacity (a layer, more nodes), less decay, or a higher learning rate.</li>
+<li>The validation set has only 500 samples, so accuracy is uncertain by about ±1.5–2 points (standard error √(p(1−p)/500)). Differences below 2 points between attempts mean nothing.</li>
+<li>Prefer F1 over accuracy when classes are unbalanced (Hard: 22/44/34%).</li></ul>
+<h3>What the three problems teach</h3><ul><li><b>Easy:</b> the baseline is already close to optimal and extra layers add nothing; weight decay helps because 2,000 features meet only 2,000 samples.</li><li><b>Medium:</b> one hidden layer is the big jump (about 50% to about 90%); decay adds a few points.</li><li><b>Hard:</b> two hidden layers are needed. With one layer the network almost never predicts class 0 (the inner ball), a typical sign that it has not found the rule.</li></ul>
+<h3>Reading the confusion matrix</h3><p>Rows are the true class and columns the predicted class; the diagonal holds the correct predictions. A column of (almost) zeros means the model practically never predicts that class. F1 punishes this much harder than accuracy does, which is why F1 can be far below accuracy on Hard.</p>
+<h3>A caution about this very tool</h3><p>The attempt list invites trying many settings and keeping the best validation score. That selects partly for luck. In real work, keep a test set that you look at only once, after you have decided.</p>`};
+let cur=null;
+function info(){if(cur)$('#ovc').innerHTML=TXT[cur]()}
+function closeOv(){cur=null;$('#ov').classList.remove('open');document.querySelectorAll('#bar button').forEach(x=>x.classList.remove('on'))}
+$('#bar').onclick=e=>{const b=e.target.closest('button');if(!b)return;const o=b.dataset.o;if(cur===o)return closeOv();cur=o;$('#ovc').innerHTML=TXT[o]();$('#ov').scrollTop=0;$('#ov').classList.add('open');document.querySelectorAll('#bar button').forEach(x=>x.classList.toggle('on',x===b))};
+$('#ovx').onclick=closeOv;addEventListener('keydown',e=>{if(e.key=='Escape')closeOv()});
+/* ---------- stars ---------- */
+(()=>{const c=$('#stars'),x=c.getContext('2d');let W,H,st;
+ const rs=()=>{W=c.width=innerWidth;H=c.height=innerHeight;st=Array.from({length:1400},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*.9+.15,v:(Math.random()*.08+.02)*.5,a:Math.random()*.5+.25}))};
+ rs();addEventListener('resize',rs);
+ (function f(){x.clearRect(0,0,W,H);st.forEach(s=>{s.y-=s.v;s.x+=s.v*.4;if(s.y<0){s.y=H;s.x=Math.random()*W}if(s.x>W)s.x=0;x.fillStyle=`rgba(255,255,255,${s.a})`;x.beginPath();x.arc(s.x,s.y,s.r,0,6.3);x.fill()});requestAnimationFrame(f)})()})();
+fetch('results/manifest.json').then(r=>r.ok?r.json():Promise.reject()).then(m=>{MAN=m;N1=m.nodes_h1;N2=m.nodes_h2;DR=m.dropout;BS=m.batch;HACT=m.hidden_acts;
+ for(const d in m.datasets)Object.assign(DS[d],{d:m.datasets[d].d,k:m.datasets[d].classes,lr:m.datasets[d].lr});ctrl();loadShard().then(()=>{settle();ctrl()})}).catch(()=>{});
+ctrl();histR();requestAnimationFrame(()=>plot(0));
+</script></body></html>
