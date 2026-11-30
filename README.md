@@ -1,5 +1,9 @@
 # MLP Architecture Playground
 
+HTML: [https://tanonu.github.io/mlp-architecture-playground/](https://tanonu.github.io/mlp-architecture-playground/)
+
+![Playground Screenshot](./screenshot.png)
+
 When manually designing small neural networks,
 the architecture and associated hyperparameter choices during training
 can appear scary to beginners.
@@ -11,9 +15,5 @@ to train and validate a small Multi-Layer Perceptron for any of
 
 The results of each specific model have been pre-calculated across many hours
 and cached, but a short animation simulates a network being trained in the moment.
-
-HTML: [https://tanonu.github.io/mlp-architecture-playground/](https://tanonu.github.io/mlp-architecture-playground/)
-
-![Playground Screenshot](./screenshot.png)
 
 Supporting material for: [https://tanonu.github.io/educational-pipelines/](https://tanonu.github.io/educational-pipelines/)
