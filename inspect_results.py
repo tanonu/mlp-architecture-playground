@@ -14,7 +14,7 @@ validation scores of the top runs (a measure of how much picking the best run fl
 import argparse, csv, glob, json, os, statistics
 import numpy as np
 
-DS_ORDER = ['easy', 'medium', 'hard']; LR = ['low', 'high']; WD = ['none', 'moderate', 'strong']
+DS_ORDER = ['easy', 'medium', 'hard']; LR = ['low', 'high']; WD = ['none', 'soft', 'moderate', 'strong']
 
 def parse_key(key):
     h, nodes, act, drop, bs, lr, wd = key.split('_')
@@ -24,7 +24,7 @@ def parse_key(key):
 def summarise(key, ds, train, val, f1):
     v = np.asarray(val); e = int(v.argmax())
     return dict(ds=ds, key=key, **parse_key(key), acc=v[e] / 10, f1=f1[e] / 10, epoch=e + 1,
-                final=v[-1] / 10, gap=(train[e] - v[e]) / 10)
+                final=v[-1] / 10, gap=(train[e] - v[e]) / 10, n_ep=len(v))
 
 def load(source, root):
     rows = []
@@ -65,10 +65,10 @@ def report(ds, rows, thresholds, top, test):
         if sel: a = [r['acc'] for r in sel]; out.append([name, len(a)] + [f'{q(a, p):.1f}' for p in qs])
     print(table(['group', 'n'] + [f'q{p}' for p in qs], out))
     print('\nBest epoch (the page preselects it)')
-    ep = np.array([r['epoch'] for r in rows])
-    print(table(['q10', 'median', 'q90', 'epoch 10-50', 'epoch >= 45 (still rising)', 'epoch <= 5'],
-                [[f'{q(ep, 10):.0f}', f'{q(ep, 50):.0f}', f'{q(ep, 90):.0f}', f'{100 * ((ep >= 10) & (ep <= 50)).mean():.0f}%',
-                  f'{100 * (ep >= 45).mean():.0f}%', f'{100 * (ep <= 5).mean():.0f}%']]))
+    ep = np.array([r['epoch'] for r in rows]); E = max(r['n_ep'] for r in rows)
+    print(table(['q10', 'median', 'q90', f'epoch 10-{E}', f'epoch >= {int(0.9 * E)} (still rising)', 'epoch <= 5'],
+                [[f'{q(ep, 10):.0f}', f'{q(ep, 50):.0f}', f'{q(ep, 90):.0f}', f'{100 * ((ep >= 10) & (ep <= E)).mean():.0f}%',
+                  f'{100 * (ep >= 0.9 * E).mean():.0f}%', f'{100 * (ep <= 5).mean():.0f}%']]))
     print('\nEffect of single settings (median / 90th percentile / best accuracy %, over all runs with that setting)')
     factors = [('activation (H>=1)', lambda r: r['act'] if r['H'] else None), ('weight decay', lambda r: WD[r['wd']]),
                ('learning rate', lambda r: LR[r['lr']]), ('batch size', lambda r: f"b{r['bs']}"),

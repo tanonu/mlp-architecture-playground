@@ -5,7 +5,7 @@
   python mlp_playground.py data                  # 3 fixed datasets: easy, medium, hard
   python mlp_playground.py check                 # sanity check (about 1 minute)
   python mlp_playground.py plan                  # run counts per tier + time estimate
-  python mlp_playground.py train --hours 10      # the sweep (resumable, Ctrl-C safe)
+  python mlp_playground.py train --hours 16      # the sweep (resumable, Ctrl-C safe)
   python mlp_playground.py pack                  # bundle into deploy shards + manifest
 
 Use `--max-tier N` (default 3) to choose how far the grid goes; rerun later with a
@@ -23,7 +23,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-OUT = 'out'; EPOCHS = 50
+OUT = 'out'; EPOCHS = 100
 N_TR, N_VA, N_TE = 2000, 500, 500
 K_LAT = 3                      # informative latent dimensions
 R0 = 1.5382                    # median of ||z|| for 3 standard normal coordinates
@@ -33,8 +33,8 @@ SPECS = {
     'medium': dict(d=100,  C=2, level=1, sigma_n=0.1, jitter=0.15, lr=(1e-3, 3e-3)),
     'hard':   dict(d=100,  C=3, level=2, sigma_n=0.0176, jitter=0.05, delta=0.8, lr=(1e-3, 3e-3)),
 }
-LAMS = (0.0, 1.0, 2.5)         # AdamW weight decay lambda: none, moderate, strong (kappa = lr * lambda)
-NODES_H1 = [1, 2, 4, 8, 15, 30, 80]; NODES_H2 = [2, 4, 8, 15, 30]
+LAMS = (0.0, 0.3, 1.0, 2.5)    # AdamW weight decay lambda: none, soft, moderate, strong (kappa = lr * lambda)
+NODES_H1 = [1, 2, 4, 8, 15, 30, 80]; NODES_H2 = [2, 4, 8, 20, 50]
 DROPS = [0, 0.1, 0.2, 0.3]; ACTS = ['step', 'linear', 'tanh', 'relu', 'gelu']; BATCH = [16, 32, 64]
 
 # ---------- keys (must match keyOf()/shardOf() in index.html) ----------
@@ -146,7 +146,7 @@ def plan(max_tier):
     for ds, sp in SPECS.items():
         out0 = 'sigmoid' if sp['C'] == 2 else 'softmax'
         def add(tier, H, nodes, act, drop):
-            for bs, li, wi in itertools.product(BATCH, (0, 1), (0, 1, 2)): T.append((tier, ds, H, nodes, act, drop, bs, li, wi))
+            for bs, li, wi in itertools.product(BATCH, (0, 1), (0, 1, 2, 3)): T.append((tier, ds, H, nodes, act, drop, bs, li, wi))
         pairs = list(itertools.product(NODES_H2, repeat=2))
         for p in DROPS:                                  # tier 1: no dropout; tier 2: same rate on every layer
             tier = 1 if p == 0 else 2
@@ -195,11 +195,11 @@ def cmd_train(a):
 
 def cmd_check(_):
     torch.set_num_threads(4)
-    print('val accuracy % (best epoch) at the high learning rate, batch 32, 50 epochs; "wd" = moderate decay')
+    print('val accuracy % (best epoch) at the high learning rate, batch 32, 100 epochs; "wd" = moderate decay')
     for ds in SPECS:
         o = 'sigmoid' if SPECS[ds]['C'] == 2 else 'softmax'; res = {}
-        for name, (H, nd, act, wi) in {'linear': (0, [], o, 0), 'linear+wd': (0, [], o, 1), '1x32': (1, [32], 'relu', 0),
-                                       '1x32+wd': (1, [32], 'relu', 1), '2x32': (2, [32, 32], 'relu', 0), '2x32+wd': (2, [32, 32], 'relu', 1)}.items():
+        for name, (H, nd, act, wi) in {'linear': (0, [], o, 0), 'linear+wd': (0, [], o, 2), '1x32': (1, [32], 'relu', 0),
+                                       '1x32+wd': (1, [32], 'relu', 2), '2x32': (2, [32, 32], 'relu', 0), '2x32+wd': (2, [32, 32], 'relu', 2)}.items():
             R, t = train_core((ds, H, nd, act, [0] * (H + 1), 32, 1, wi)); res[name] = f"{max(R['val']) / 10:.1f} (ep {t['best_epoch']})"
         print(f'{ds:7s}', res)
     print('Expected (my NumPy calibration, one seed): easy ~85-88 for all; medium linear ~50, MLPs 87-92;'
@@ -232,6 +232,6 @@ def cmd_pack(_):
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser(); p.add_argument('cmd', choices=['data', 'check', 'plan', 'train', 'pack'])
-    p.add_argument('--hours', type=float, default=10.0); p.add_argument('--workers', type=int, default=8)
+    p.add_argument('--hours', type=float, default=16.0); p.add_argument('--workers', type=int, default=8)
     p.add_argument('--max-tier', type=int, default=3); a = p.parse_args()
     {'data': cmd_data, 'check': cmd_check, 'plan': cmd_plan, 'train': cmd_train, 'pack': cmd_pack}[a.cmd](a)

@@ -11,7 +11,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
 main{position:relative;z-index:1;height:100vh;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 52px}
 h1{font-weight:400;font-size:25px;margin:0}h1 em,.or{color:var(--or);font-style:normal}
 .sub{color:var(--dim);margin:2px 0 10px;font-size:15px}
-.grid{flex:1;min-height:0;display:grid;grid-template-columns:345px minmax(0,1fr) 410px;gap:14px}
+.grid{flex:1;min-height:0;display:grid;grid-template-columns:345px minmax(0,1fr) 490px;gap:14px}
 .grid>*{min-height:0}
 .card{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:rgba(8,8,10,.1);overflow:auto}
 #ctrl,#netcard{height:100%}
@@ -55,7 +55,7 @@ h3{font-weight:400;font-size:17px;color:var(--or);margin:14px 0 6px}.card h3{mar
  <section class="card" id="netcard"><svg id="net" viewBox="0 0 900 480" width="100%" height="100%" preserveAspectRatio="xMidYMid meet"></svg></section>
  <section id="right">
   <div class="card" id="chartcard"><h3>Accuracy over epochs <span class="small" id="src">· press Train</span></h3><div id="chartwrap"><svg id="chart"></svg></div>
-   <div class="small">Epoch <span class="or" id="ep">–</span> <input type="range" id="sl" min="1" max="50" value="50" disabled style="width:42%;accent-color:#ffb36b"> <span id="stat"></span></div></div>
+   <div class="small">Epoch <span class="or" id="ep">–</span> <input type="range" id="sl" min="1" max="100" value="100" disabled style="width:42%;accent-color:#ffb36b"> <span id="stat"></span></div></div>
   <div class="card" id="cmcard"><h3>Confusion matrix (validation)</h3><div id="cm" class="cm"></div></div>
   <div class="card" id="histcard"><div id="pop"></div><h3>Attempts <span class="small" id="bestf1"></span> <button id="more" class="small" style="float:right;padding:0 8px"></button></h3><div id="hist"></div></div>
  </section>
@@ -68,8 +68,9 @@ const $=s=>document.querySelector(s);
 const DS={easy:{name:'Easy',d:2000,k:2,lr:[1e-4,3e-4],info:'2,000 features · 2 classes · linear rule'},
  medium:{name:'Medium',d:100,k:2,lr:[1e-3,3e-3],info:'100 features · 2 classes · one curved boundary'},
  hard:{name:'Hard',d:100,k:3,lr:[1e-3,3e-3],info:'100 features · 3 classes · nested bands'}};
-let N1=[1,2,4,8,15,30,80],N2=[2,4,8,15,30],DR=[0,.1,.2,.3],BS=[16,32,64],HACT=['step','linear','tanh','relu','gelu'],MAN=null,E=50;
-const WDN=['none','moderate','strong'];
+let N1=[1,2,4,8,15,30,80],N2=[2,4,8,20,50],DR=[0,.1,.2,.3],BS=[16,32,64],HACT=['step','linear','tanh','relu','gelu'],MAN=null,E=100;
+const V='run3'; /* bump this text after every new deployment: it defeats stale browser and GitHub Pages caches */
+const WDN=['none','soft','moderate','strong'];
 const S={ds:'medium',H:1,n:[8,8],act:'relu',dr:[0,0,0],bs:32,lr:1,wd:0};
 const PD={},PP={};let busy=false,timer=null,run=null,hist=[];
 const K=()=>DS[S.ds].k,isBin=()=>K()==2,nodeOpts=()=>S.H==2?N2:N1;
@@ -86,7 +87,7 @@ function snapDrop(s,fixed=-1){let best=null,bd=1e9;for(const v of vecs(s.H+1)){i
 function av(k,v){if(k=='ds'||k=='H'||k=='act')return true;const t=JSON.parse(JSON.stringify(S));setv(t,k,v);return snapDrop(t,k[0]=='d'?+k[1]:-1)!==null}
 function settle(fixed=-1){if(!exists(S)){const v=snapDrop(S,fixed);if(v)S.dr=v}}
 function loadShard(){const id=shardOf(S);if(PD[id])return Promise.resolve(PD[id]);
- if(!PP[id])PP[id]=fetch('results/'+id+'.json').then(r=>r.ok?r.json():Promise.reject()).then(j=>PD[id]=j).catch(()=>{delete PP[id];return null});return PP[id]}
+ if(!PP[id])PP[id]=fetch('results/'+id+'.json?v='+V).then(r=>r.ok?r.json():Promise.reject()).then(j=>PD[id]=j).catch(()=>{delete PP[id];return null});return PP[id]}
 /* ---------- controls ---------- */
 function seg(l,k,o,cur,f=x=>x){return `<div class="row"><label>${l}</label><div class="seg">${o.map(v=>`<button data-k="${k}" data-v="${v}" class="${v==cur?'on':''} ${av(k,v)?'':'dis'}">${f(v)}</button>`).join('')}</div></div>`}
 function sel(k,o,cur,f=x=>x){return `<select data-k="${k}">${o.map(v=>`<option value="${v}" ${v==cur?'selected':''} ${av(k,v)?'':'disabled'}>${f(v)}</option>`).join('')}</select>`}
@@ -97,7 +98,7 @@ function ctrl(){fix();
  let h=seg('Dataset','ds',Object.keys(DS),S.ds,x=>DS[x].name)+`<div class="small ds">${DS[S.ds].info}</div>`+seg('Hidden layers','H',[0,1,2],S.H)
   +seg(S.H==0?'Output function':'Activation (hidden)','act',actOpts(),S.act)+lay('Input',null,'d0',0,S.dr[0]);
  for(let i=0;i<S.H;i++)h+=lay('Hidden '+(i+1),'n'+i,'d'+(i+1),S.n[i],S.dr[i+1]);
- h+=seg('Batch size','bs',BS,S.bs)+seg('Learning rate','lr',[0,1],S.lr,i=>(i?'high ':'low ')+DS[S.ds].lr[i].toExponential(0))+seg('Weight decay','wd',[0,1,2],S.wd,i=>WDN[i])
+ h+=seg('Batch size','bs',BS,S.bs)+seg('Learning rate','lr',[0,1],S.lr,i=>(i?'high ':'low ')+DS[S.ds].lr[i].toExponential(0))+seg('Weight decay','wd',[0,1,2,3],S.wd,i=>WDN[i])
   +`<div class="small">Adam (AdamW when decay is on)</div><button id="train" ${busy?'disabled':''}>Train</button>`;
  $('#ctrl').innerHTML=h;draw();info()}
 function change(k,v){setv(S,k,v);settle(k[0]=='d'&&k!='ds'?+k[1]:-1);ctrl();loadShard().then(()=>{settle();ctrl()})}
@@ -123,9 +124,9 @@ const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.i
 function demo(){const r=rng(hash(S.ds+keyOf(S))),D=S.ds,ceil={easy:.875,medium:.92,hard:.88}[D],lin={easy:.85,medium:.5,hard:.47}[D],md=Math.max(...S.dr.slice(0,S.H+1));
  let cap=S.H==0||S.act=='linear'?0:Math.min(1,.2+1-Math.exp(-(Math.log2(S.n[0])+(S.H==2?Math.log2(S.n[1])+1:0))/(D=='hard'?(S.H==2?5:12):3)));
  if(D=='hard'&&S.H==1)cap*=.55;if(S.act=='step')cap*=.7;
- const fin=lin+(ceil-lin)*cap+(S.wd==1?.02:S.wd==2?(D=='hard'?-.03:.025):0),sp=.07*(S.lr?1.6:1)*(S.bs==16?1.5:S.bs==64?.7:1),
+ const fin=lin+(ceil-lin)*cap+(S.wd==1?.01:S.wd==2?.02:S.wd==3?(D=='hard'?-.03:.025):0),sp=.035*(S.lr?1.6:1)*(S.bs==16?1.5:S.bs==64?.7:1),
   gap=S.H&&D!='easy'?(.03+.08*cap)*(S.wd?.5:1)*(1-2*md):.01,b=1/K(),tr=[],va=[];
- for(let e=1;e<=50;e++){const v=b+(fin-b)*(1-Math.exp(-sp*e))-gap*.3*Math.max(0,e-25)/25+(r()-.5)*.02;va.push(v);tr.push(Math.min(.995,v+gap*(1-Math.exp(-e*.06))+(r()-.5)*.01))}
+ for(let e=1;e<=100;e++){const v=b+(fin-b)*(1-Math.exp(-sp*e))-gap*.3*Math.max(0,e-50)/50+(r()-.5)*.02;va.push(v);tr.push(Math.min(.995,v+gap*(1-Math.exp(-e*.03))+(r()-.5)*.01))}
  return{train:tr,val:va,demo:true}}
 async function getRes(){const p=await loadShard();if(!p)return MAN?null:demo();const a=p.runs[keyOf(S)];if(!a)return null;
  const k=p.k,sc=p.scale,q=k*k;return{train:a[0].map(x=>x/sc),val:a[1].map(x=>x/sc),f1:a[2].map(x=>x/sc),cm:Array.from({length:p.epochs},(_,e)=>a[3].slice(e*q,(e+1)*q))}}
@@ -135,16 +136,16 @@ async function train(){if(busy)return;busy=true;ctrl();$('#sl').disabled=true;ru
  if(!run){$('#src').textContent='· not precomputed for this combination';busy=false;ctrl();return}
  run.cfg=archStr();E=run.train.length;let e=0;$('#net').classList.add('flow');
  $('#src').textContent=run.demo?'· demo curves':'· precomputed';
- timer=setInterval(()=>{e++;plot(e);$('#ep').textContent=e;if(e>=E){clearInterval(timer);finish()}},77)}
+ timer=setInterval(()=>{e++;plot(e);$('#ep').textContent=e;if(e>=E){clearInterval(timer);finish()}},38)}
 let CW=400,CH=400,shown=0;
 function plot(e){shown=e;const r=$('#chart').getBoundingClientRect();CW=Math.max(280,r.width);CH=Math.max(220,r.height);$('#chart').setAttribute('viewBox',`0 0 ${CW} ${CH}`);
  const L=46,R=CW-14,T=34,B=CH-46,X=i=>L+i*(R-L)/(E-1),Y=v=>B-(Math.max(39,Math.min(100,v*100))-39)/61*(B-T);
  let g=[40,50,60,70,80,90,100].map(t=>`<line x1="${L}" x2="${R}" y1="${Y(t/100)}" y2="${Y(t/100)}" stroke="#fff" stroke-opacity=".12"/><text x="${L-5}" y="${Y(t/100)+4}" text-anchor="end" font-size="12" fill="#9a978f">${t}</text>`).join('');
- g+=[10,20,30,40,50].filter(t=>t<=E).map(t=>`<text x="${X(t-1)}" y="${B+16}" text-anchor="middle" font-size="12" fill="#9a978f">${t}</text>`).join('');
+ g+=Array.from({length:Math.floor(E/20)},(_,i)=>(i+1)*20).map(t=>`<text x="${X(t-1)}" y="${B+16}" text-anchor="middle" font-size="12" fill="#9a978f">${t}</text>`).join('');
  g+=`<text x="${(L+R)/2}" y="${CH-8}" text-anchor="middle" font-size="12" fill="#9a978f">epoch</text><text transform="translate(13 ${(T+B)/2}) rotate(-90)" text-anchor="middle" font-size="12" fill="#9a978f">accuracy (%)</text>`;
  g+=`<text x="${L}" y="16" font-size="13" fill="#f2efe9">▬ train accuracy</text><text x="${L+125}" y="16" font-size="13" fill="#ffb36b">▬ validation accuracy</text>`;
  if(run&&e>0){const pl=a=>a.slice(0,e).map((v,i)=>(i?'L':'M')+X(i)+' '+Y(v)).join(''),ar=a=>pl(a)+`L${X(e-1)} ${B}L${L} ${B}Z`;
-  g+=`<path d="${ar(run.train)}" fill="#f2efe9" fill-opacity=".14"/><path d="${ar(run.val)}" fill="#ffb36b" fill-opacity=".22"/><path d="${pl(run.train)}" fill="none" stroke="#f2efe9" stroke-width="1.5"/><path d="${pl(run.val)}" fill="none" stroke="#ffb36b" stroke-width="2" style="filter:drop-shadow(0 0 4px rgba(255,179,107,.7))"/>`;
+  g+=`<path d="${ar(run.train)}" fill="#f2efe9" fill-opacity=".14"/><path d="${ar(run.val)}" fill="#ffb36b" fill-opacity=".55"/><path d="${pl(run.train)}" fill="none" stroke="#f2efe9" stroke-width="1.5"/><path d="${pl(run.val)}" fill="none" stroke="#ffb36b" stroke-width="2" style="filter:drop-shadow(0 0 4px rgba(255,179,107,.7))"/>`;
   if(run.sel)g+=`<line x1="${X(run.sel-1)}" x2="${X(run.sel-1)}" y1="${T-12}" y2="${B}" stroke="#ffb36b" stroke-dasharray="2 3"/>`}
  $('#chart').innerHTML=g}
 addEventListener('resize',()=>plot(run&&shown?shown:0));
@@ -159,12 +160,17 @@ function show(){const ep=run.sel,m=metrics(ep),k=K(),r=rng(hash(keyOf(S))+ep);pl
    h+=`<div style="background:rgba(255,179,107,${(v/rn*.85).toFixed(2)});color:${v/rn>.5?'#000':'#f2efe9'}">${v}</div>`}}
  $('#cm').innerHTML=h}
 $('#sl').oninput=e=>{run.sel=+e.target.value;show()};
-const tbl=(rows,best)=>`<table><tr><th>#</th><th>Architecture</th><th>F1</th></tr>${rows.map(h=>`<tr class="${h.f1==best?'best':''}"><td>${h.i+1}</td><td>${h.cfg}</td><td>${(h.f1*100).toFixed(1)}%</td></tr>`).join('')}</table>`;
-function histR(){const best=Math.max(...hist.map(h=>h.f1)),rows=hist.map((h,i)=>({...h,i})).reverse();
- $('#hist').innerHTML=hist.length?tbl(rows.slice(0,5),best):'<span class="small">No attempts yet.</span>';
- $('#bestf1').innerHTML=hist.length?`· best F1 <span class="or">${(best*100).toFixed(1)}%</span>`:'';$('#pop').innerHTML=tbl(rows,best);
+let sortBy='acc';
+const pct=x=>(x*100).toFixed(1)+'%';
+const tbl=(rows,bi)=>`<table><tr><th>#</th><th>Architecture</th><th>Acc (F1)</th></tr>${rows.map(h=>`<tr class="${h.i==bi?'best':''}"><td>${h.i+1}</td><td>${h.cfg}</td><td>${pct(h.acc)} (${pct(h.f1)})</td></tr>`).join('')}</table>`;
+const SORTS={acc:['best accuracy',(a,b)=>b.acc-a.acc||b.f1-a.f1||b.i-a.i],f1:['best F1',(a,b)=>b.f1-a.f1||b.acc-a.acc||b.i-a.i],recent:['most recent',(a,b)=>b.i-a.i]};
+function histR(){const rows=hist.map((h,i)=>({...h,i})),bi=hist.length?[...rows].sort(SORTS.acc[1])[0].i:-1,b=hist[bi],recent=[...rows].reverse();
+ $('#hist').innerHTML=hist.length?tbl(recent.slice(0,5),bi):'<span class="small">No attempts yet.</span>';
+ $('#bestf1').innerHTML=hist.length?`· best <span class="or">${pct(b.acc)}</span> (F1 ${pct(b.f1)})`:'';
+ $('#pop').innerHTML=`<div class="seg" style="margin-bottom:8px"><span class="small">sort by</span>${Object.keys(SORTS).map(k=>`<button data-sort="${k}" class="${k==sortBy?'on':''}">${SORTS[k][0]}</button>`).join('')}</div>`+tbl([...rows].sort(SORTS[sortBy][1]),bi);
  $('#more').style.display=hist.length>5?'':'none';$('#more').textContent=$('#pop').classList.contains('open')?'close list':`show all ${hist.length}`}
 $('#more').onclick=()=>{$('#pop').classList.toggle('open');histR()};
+$('#pop').addEventListener('click',e=>{const b=e.target.closest('button[data-sort]');if(b){sortBy=b.dataset.sort;histR()}});
 /* ---------- data illustrations ---------- */
 function viz(ds){const r=rng(hash(ds)),g=()=>{let u=0;while(!u)u=r();return Math.sqrt(-2*Math.log(u))*Math.cos(6.2832*r())},d=DS[ds].d,
  sn={easy:.1,medium:.1,hard:.0176}[ds],ns=Math.sqrt((d-3)/d)*sn,sdv=Math.sqrt(3/d+ns*ns),col=['#ffb36b','#f2efe9','#8ab4ff'],
@@ -194,28 +200,55 @@ drop:()=>`<h3>Dropout</h3><p>During training, every node of a layer is silenced 
 <h3>Modern approach</h3><p>An augmentation layer at the start of the network applies fresh random transformations (flips, crops, noise, MixUp, CutMix) to every batch, only during training, without storing copies. It is an important step in practice, but not featured in this tool.</p>
 <h3>Weight decay (advanced)</h3><p><b>What it does.</b> Weight decay shrinks every weight a little at every training step, in addition to the normal Adam update: <code>w ← w · (1 − η·λ)</code>, with learning rate η and strength λ. Weights that the data keep pushing in the same direction survive; weights that only fit noise are drained back towards zero. With many inputs and few samples (2,000 training samples here, up to 2,000 features) this filter is often the most effective regulariser.</p>
 <p><b>L2 penalty versus decay.</b> Classic L2 regularisation adds a penalty to the loss. With Adam, which rescales the step of every weight, that penalty gets distorted; the fix is <i>decoupled</i> decay (AdamW), applied outside the gradient step. That is what this tool uses, on weight matrices only, not on biases.</p>
-<p><b>Values in this tool.</b> none: λ=0. moderate: λ=1. strong: λ=2.5. The shrink per step is κ=η·λ, so a weight that receives no support halves after ln2/κ steps. Example, batch 32 (63 steps per epoch): at the high rate of the Medium dataset (3e-3) the half-life is about 3.7 epochs (moderate) or 1.5 epochs (strong); at the low rate (1e-3) about 11 and 4.4 epochs. A weight can never grow much beyond 1/λ, because beyond that the shrink beats a full Adam step.</p>
+<p><b>Values in this tool.</b> none: λ=0. soft: λ=0.3. moderate: λ=1. strong: λ=2.5. The shrink per step is κ=η·λ, so a weight that receives no support halves after ln2/κ steps. Example, batch 32 (63 steps per epoch): at the high rate of the Medium dataset (3e-3) the half-life is about 12 epochs (soft), 3.7 epochs (moderate) or 1.5 epochs (strong); at the low rate (1e-3) about 37, 11 and 4.4 epochs. Soft is the gentlest setting: try it when moderate seems to slow the learning too much. A weight can never grow much beyond 1/λ, because beyond that the shrink beats a full Adam step.</p>
 <p><b>What to expect.</b> In pilot runs on data like the Medium problem, moderate decay gained about 4–5 points over no decay for networks with hidden layers; on Hard it helped a little for 32-node layers, while the strong value cost around 10 points. Narrow layers tolerate less decay; deeper networks need it more but have a narrower good window. Decay slows convergence, so the best epoch moves later and the validation curve becomes flatter.</p>
-<table><tr><th>Observation</th><th>Meaning</th></tr><tr><td>Train accuracy near 100%, validation far lower</td><td>too little decay (or too many weights)</td></tr><tr><td>Both curves low and close together</td><td>too much decay</td></tr><tr><td>Best epoch below ~10, validation turns down early</td><td>too little decay or learning rate too high</td></tr><tr><td>Validation still rising at epoch 50</td><td>slow settings: try the higher learning rate</td></tr></table>
+<table><tr><th>Observation</th><th>Meaning</th></tr><tr><td>Train accuracy near 100%, validation far lower</td><td>too little decay (or too many weights)</td></tr><tr><td>Both curves low and close together</td><td>too much decay</td></tr><tr><td>Best epoch below ~10, validation turns down early</td><td>too little decay or learning rate too high</td></tr><tr><td>Validation still rising at the last epoch</td><td>slow settings: try the higher learning rate</td></tr></table>
 <p>Rule of thumb: try none against moderate first; use strong only for wide, deep networks; compare decay before dropout.</p>`,
 data:()=>`<h3>Three fixed synthetic problems of rising difficulty</h3><p>Easy, Medium and Hard differ in the rule that links the hidden signal to the class, and in how that signal is hidden among the input features. Each image pair shows the same samples twice: on the left two of the three hidden latent coordinates (what the generator draws), on the right two arbitrary raw input features (all the network gets to see).</p>
 <h3>Easy: 2,000 features, 2 classes, linear rule</h3><p><code>y ~ fair coin;  z₁ ← z₁ + 1.2·(2y−1)</code>, σₙ = 0.1, SNR ≈ −8 dB. The classes differ by a mean shift in one hidden direction. Best possible accuracy Φ(1.2) = 88.5%. A linear model is enough; many weights and few samples make overfitting the main risk, so regularisation matters more than depth.</p>${viz('easy')}
 <h3>Medium: 100 features, 2 classes, one curved boundary</h3><p><code>r = ‖z‖;  y = 1[ r + ε &gt; r₀ ]</code>, ε ~ N(0, 0.15²), r₀ = 1.54 (median of r, so the classes are balanced), σₙ = 0.1, SNR ≈ +5 dB. Class 1 lies outside a sphere around the origin, class 0 inside. No straight line separates them (a linear model sits at chance); one hidden layer can approximate r. Best possible accuracy about 93%.</p>${viz('medium')}
 <h3>Hard: 100 features, 3 classes, nested bands</h3><p><code>y = ⌊ (r + ε) / 0.8 ⌋ mod 3</code>, ε ~ N(0, 0.05²), σₙ = 0.0176, SNR ≈ +20 dB. Concentric shells of width 0.8 alternate between the three classes (shares about 22%, 44% and 34%). The network must first compute the radius and then fold it several times, which usually needs two hidden layers; one layer plateaus far lower. Class 0 contains the small inner ball, which shallow networks often fail to carve out, so you will see a (nearly) empty predicted-class-0 column in the confusion matrix. Best possible accuracy about 95%; with 2,000 samples expect clearly less.</p>${viz('hard')}
 <h3>How all three are generated</h3><p>Every dataset has 2,000 training, 500 validation and 500 test samples. The test samples are never shown, and everything is generated once from a fixed seed. All three follow the same recipe: (1) draw three hidden latent numbers <code>z ~ N(0, I₃)</code> per sample; (2) assign the class by a rule on <code>z</code> (above), with a little jitter on the boundary, which creates label noise concentrated near the border, like annotation ambiguity; (3) hide the information by mixing: <code>x = Q·(z, n)</code> with nuisance <code>n ~ N(0, σₙ² I<sub>d−3</sub>)</code> and a random rotation Q, so that every input feature is a blend of all latent numbers and noise and no single feature is informative alone; (4) standardise every feature using training statistics. The signal-to-noise ratio is <code>10·log₁₀(3 / ((d−3)·σₙ²))</code>. The degree of non-linearity rises from Easy to Hard.</p>
-<p>Why these sizes: with 2,000 samples, very high dimension plus a complex rule is not learnable at all (my pilot runs on the Hard rule in 2,000 dimensions stayed near chance), so Hard keeps 100 features. The learning rates are scaled to the input size so that the best epoch typically lands between epoch 10 and 50.</p>`,
-advice:()=>`<h3>A sensible order of work</h3><ol><li><b>Start with 0 hidden layers.</b> It is your baseline. If it is already close to what the data allow (as on Easy), stop there.</li><li><b>Add one hidden layer</b> of 8–30 nodes if the baseline is poor. A big jump means a curved boundary (Medium).</li><li><b>Add a second layer only if one plateaus</b> well below your expectation. Hard needs it; Medium does not.</li><li><b>Then regularise:</b> try moderate weight decay before dropout.</li><li><b>Last, fine-tune</b> width, batch size and learning rate.</li></ol>
-<h3>Rules of thumb</h3><ul><li><b>Width.</b> 8–30 nodes is a good range. 1–4 nodes are fragile (single runs often fail); 50–80 nodes with only 2,000 samples invite overfitting. Your current network has <span class="or">${params().toLocaleString('en')}</span> weights for 2,000 training samples; far more weights than samples is a warning sign.</li>
-<li><b>Activation.</b> ReLU is the default; GELU is a smooth cousin with similar results; tanh works for smooth boundaries. A <i>linear</i> hidden activation adds no depth. The <i>step</i> function is trained with a surrogate gradient and is the least reliable.</li>
+<p>Why these sizes: with 2,000 samples, very high dimension plus a complex rule is not learnable at all (my pilot runs on the Hard rule in 2,000 dimensions stayed near chance), so Hard keeps 100 features. The learning rates are scaled to the input size so that the best epoch usually lands between epoch 10 and 100.</p>`,
+advice:()=>`<h3>A sensible order of work</h3><ol>
+<li><b>Know the data.</b> How many samples, how many features, how many classes, how balanced? Here: 2,000 training samples, 100 or 2,000 features, 2 or 3 classes.</li>
+<li><b>Set two baselines.</b> The trivial one (always predict the largest class: 50% on Easy and Medium, 44% on Hard) and a model with 0 hidden layers. If the simple model is already close to what the data allow (as on Easy), stop there.</li>
+<li><b>Add one hidden layer</b> (8–20 nodes, relu) if the baseline is poor. A big jump means a curved boundary (Medium).</li>
+<li><b>Read the curves</b> and decide with the symptom table below, instead of guessing.</li>
+<li><b>Regularise before you grow:</b> weight decay (soft, then moderate), then dropout.</li>
+<li><b>Add a second layer only if one plateaus</b> well below your expectation. Hard needs it; Medium does not.</li>
+<li><b>Fine-tune last:</b> width, batch size, learning rate. Change one thing at a time and keep notes (the attempts list).</li>
+<li><b>Stop when gains are within noise</b> (about ±2 points here) and prefer the simplest model that is within that noise of the best.</li></ol>
+<h3>Symptom, likely cause, what to try</h3>
+<table><tr><th>Symptom</th><th>Likely cause</th><th>Try</th></tr>
+<tr><td>Both curves low and close together</td><td>underfitting: too little capacity, or too much decay</td><td>second layer, more nodes, weaker decay, relu or tanh instead of linear or step, higher learning rate</td></tr>
+<tr><td>Train far above validation (gap of 10+ points)</td><td>overfitting</td><td>weight decay, dropout, fewer nodes; in real work: more data</td></tr>
+<tr><td>Validation peaks early, then falls</td><td>learning too fast, or memorising noise</td><td>low learning rate, decay; the page already preselects the best epoch (in real work: early stopping)</td></tr>
+<tr><td>Validation still rising at the last epoch</td><td>learning too slow</td><td>high learning rate, smaller batch</td></tr>
+<tr><td>Jagged curves</td><td>large steps or a small validation set</td><td>low rate or larger batch; remember the ±2 point noise</td></tr>
+<tr><td>Accuracy fine, F1 much lower</td><td>a class is (almost) never predicted</td><td>read the confusion matrix; more capacity or depth</td></tr>
+<tr><td>Stuck at the trivial baseline</td><td>no useful non-linearity, dead units, or decay too strong</td><td>relu or tanh, weaker decay, check the dataset rule</td></tr></table>
+<h3>Settings cheat sheet</h3><ul>
+<li><b>Depth.</b> Each hidden layer lets the network compose features of features. 0 layers: straight boundaries; 1: one smooth curved boundary; 2: folded or repeated structure. Deeper is harder to train, so add depth only when a wide single layer stalls.</li>
+<li><b>Width.</b> There is no hard upper limit. 8–50 nodes per layer is a common range for small problems, and wide layers (up to 80) can work well when weight decay or dropout is on, because regularisation limits how much of the extra capacity memorises noise. The risky end is the narrow one: 1–2 nodes form a bottleneck that cannot represent much, and single runs often fail. Compare weights with samples: your current network has <span class="or">${params().toLocaleString('en')}</span> weights for 2,000 training samples. A large surplus without regularisation is a warning sign; with regularisation it is often fine. The deciding evidence is the gap between the two curves, not the node count.</li>
+<li><b>Activation.</b> ReLU is the default; GELU is a smooth cousin with similar results; tanh suits smooth boundaries. A <i>linear</i> hidden activation adds no depth. The <i>step</i> function is trained with a surrogate gradient and is the least reliable.</li>
 <li><b>Batch size.</b> Smaller batches mean more, noisier steps per epoch and an earlier best epoch; the final accuracy changes little. 32 is a good default.</li>
-<li><b>Learning rate.</b> The two values are scaled to the input size of each dataset. If the validation curve peaks within the first epochs or jumps around, take the low rate; if it is still rising at epoch 50, take the high rate.</li>
-<li><b>Weight decay before dropout.</b> In small networks, decay is usually the stronger regulariser; dropout can hurt, especially for narrow layers and rules that need two layers.</li></ul>
-<h3>Reading the curves</h3><ul><li>A large gap between train and validation means overfitting: fewer or narrower layers, decay, or more data.</li>
-<li>Both curves low means underfitting: more capacity (a layer, more nodes), less decay, or a higher learning rate.</li>
+<li><b>Learning rate.</b> The two values are scaled to the input size of each dataset. If validation peaks within the first epochs or jumps around, take the low rate; if it is still rising at the last epoch, take the high rate.</li>
+<li><b>Weight decay.</b> Usually the stronger regulariser for small networks and many inputs. Soft is a safe first step, moderate the usual choice, strong only for wide or deep networks (narrow layers suffer from it).</li>
+<li><b>Dropout.</b> A tool for wide layers with a clear train-validation gap. In small or narrow networks it often hurts; compare it against decay, not against nothing.</li></ul>
+<h3>Reading the curves</h3><ul>
 <li>The validation set has only 500 samples, so accuracy is uncertain by about ±1.5–2 points (standard error √(p(1−p)/500)). Differences below 2 points between attempts mean nothing.</li>
-<li>Prefer F1 over accuracy when classes are unbalanced (Hard: 22/44/34%).</li></ul>
-<h3>What the three problems teach</h3><ul><li><b>Easy:</b> the baseline is already close to optimal and extra layers add nothing; weight decay helps because 2,000 features meet only 2,000 samples.</li><li><b>Medium:</b> one hidden layer is the big jump (about 50% to about 90%); decay adds a few points.</li><li><b>Hard:</b> two hidden layers are needed. With one layer the network almost never predicts class 0 (the inner ball), a typical sign that it has not found the rule.</li></ul>
+<li>Prefer F1 over accuracy when classes are unbalanced (Hard: 22/44/34%) or when one class matters more.</li>
+<li>Look at the errors, not only the numbers: the confusion matrix shows which class fails.</li></ul>
 <h3>Reading the confusion matrix</h3><p>Rows are the true class and columns the predicted class; the diagonal holds the correct predictions. A column of (almost) zeros means the model practically never predicts that class. F1 punishes this much harder than accuracy does, which is why F1 can be far below accuracy on Hard.</p>
+<h3>What the three problems teach</h3><ul><li><b>Easy:</b> the baseline is already close to optimal and extra layers add nothing; weight decay helps because 2,000 features meet only 2,000 samples.</li><li><b>Medium:</b> one hidden layer is the big jump (about 50% to about 90%); decay adds a few points.</li><li><b>Hard:</b> two hidden layers are needed. With one layer the network almost never predicts class 0 (the inner ball), a typical sign that it has not found the rule.</li></ul>
+<h3>Habits that carry over to real projects</h3><ul>
+<li><b>Data beats tuning.</b> More, cleaner or better-labelled data usually gains more than any architecture tweak.</li>
+<li><b>Prevent leakage.</b> Fit scaling and any other preparation on the training data only (done here), and never let validation or test samples influence training.</li>
+<li><b>Validation for choosing, test once.</b> Decide on the validation set and look at the test set a single time at the end.</li>
+<li><b>Repeat before believing.</b> This tool shows one run per setting; in practice repeat promising settings with several random seeds.</li>
+<li><b>Sanity-check the pipeline.</b> A network should be able to overfit a tiny subset of the data; if it cannot, suspect a bug rather than the architecture.</li>
+<li><b>Match the metric to the cost of errors:</b> accuracy, F1, or recall of the class that matters.</li></ul>
 <h3>A caution about this very tool</h3><p>The attempt list invites trying many settings and keeping the best validation score. That selects partly for luck. In real work, keep a test set that you look at only once, after you have decided.</p>`};
 let cur=null;
 function info(){if(cur)$('#ovc').innerHTML=TXT[cur]()}
@@ -223,11 +256,15 @@ function closeOv(){cur=null;$('#ov').classList.remove('open');document.querySele
 $('#bar').onclick=e=>{const b=e.target.closest('button');if(!b)return;const o=b.dataset.o;if(cur===o)return closeOv();cur=o;$('#ovc').innerHTML=TXT[o]();$('#ov').scrollTop=0;$('#ov').classList.add('open');document.querySelectorAll('#bar button').forEach(x=>x.classList.toggle('on',x===b))};
 $('#ovx').onclick=closeOv;addEventListener('keydown',e=>{if(e.key=='Escape')closeOv()});
 /* ---------- stars ---------- */
-(()=>{const c=$('#stars'),x=c.getContext('2d');let W,H,st;
- const rs=()=>{W=c.width=innerWidth;H=c.height=innerHeight;st=Array.from({length:1400},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*.9+.15,v:(Math.random()*.08+.02)*.5,a:Math.random()*.5+.25}))};
+(()=>{const c=$('#stars'),x=c.getContext('2d');let W,H,st,pl;
+ const rs=()=>{W=c.width=innerWidth;H=c.height=innerHeight;st=Array.from({length:1400},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*.9+.15,v:(Math.random()*.08+.02)*.5,a:Math.random()*.5+.25}));
+  pl=Array.from({length:Math.min(8,Math.max(3,Math.round(W*H/500000)))},()=>({x:Math.random()*W,y:Math.random()*H,r:.6*(2+4.2*Math.random()),h:Math.random()*6.2832,v:.03+Math.random()*.05,g:(150+Math.random()*60)|0}))};
  rs();addEventListener('resize',rs);
- (function f(){x.clearRect(0,0,W,H);st.forEach(s=>{s.y-=s.v;s.x+=s.v*.4;if(s.y<0){s.y=H;s.x=Math.random()*W}if(s.x>W)s.x=0;x.fillStyle=`rgba(255,255,255,${s.a})`;x.beginPath();x.arc(s.x,s.y,s.r,0,6.3);x.fill()});requestAnimationFrame(f)})()})();
-fetch('results/manifest.json').then(r=>r.ok?r.json():Promise.reject()).then(m=>{MAN=m;N1=m.nodes_h1;N2=m.nodes_h2;DR=m.dropout;BS=m.batch;HACT=m.hidden_acts;
- for(const d in m.datasets)Object.assign(DS[d],{d:m.datasets[d].d,k:m.datasets[d].classes,lr:m.datasets[d].lr});ctrl();loadShard().then(()=>{settle();ctrl()})}).catch(()=>{});
+ (function f(){x.clearRect(0,0,W,H);st.forEach(s=>{s.y-=s.v;s.x+=s.v*.4;if(s.y<0){s.y=H;s.x=Math.random()*W}if(s.x>W)s.x=0;x.fillStyle=`rgba(255,255,255,${s.a})`;x.beginPath();x.arc(s.x,s.y,s.r,0,6.3);x.fill()});
+  pl.forEach(p=>{p.h+=(Math.random()-.5)*.02;p.x+=Math.cos(p.h)*p.v;p.y+=Math.sin(p.h)*p.v;if(p.x<-9)p.x=W+9;if(p.x>W+9)p.x=-9;if(p.y<-9)p.y=H+9;if(p.y>H+9)p.y=-9;
+   const g=x.createRadialGradient(p.x-p.r*.35,p.y-p.r*.35,p.r*.1,p.x,p.y,p.r);g.addColorStop(0,`rgba(${p.g+40},${p.g+40},${p.g+40},.7)`);g.addColorStop(1,`rgba(${p.g-60},${p.g-60},${p.g-60},.6)`);x.fillStyle=g;x.beginPath();x.arc(p.x,p.y,p.r,0,6.3);x.fill()});
+  requestAnimationFrame(f)})()})();
+fetch('results/manifest.json?v='+V).then(r=>r.ok?r.json():Promise.reject()).then(m=>{MAN=m;N1=m.nodes_h1;N2=m.nodes_h2;DR=m.dropout;BS=m.batch;HACT=m.hidden_acts;
+ for(const d in m.datasets)Object.assign(DS[d],{d:m.datasets[d].d,k:m.datasets[d].classes,lr:m.datasets[d].lr});ctrl();loadShard().then(()=>{settle();ctrl()})}).catch(()=>{$('#src').textContent='· demo mode: results not found (serve the folder over http or open the hosted page)'});
 ctrl();histR();requestAnimationFrame(()=>plot(0));
 </script></body></html>
